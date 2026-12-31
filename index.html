@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Grail Flap Pro — TCG Chase</title>
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body data-theme="pokemon">
+  <div id="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="dot"></span>
+        <span>GRAIL FLAP <em>PRO</em></span>
+      </div>
+      <div class="theme-toggle" role="group" aria-label="Theme">
+        <button id="btn-theme-pokemon" class="theme-btn active" data-theme="pokemon">Pocket Monsters</button>
+        <button id="btn-theme-onepiece" class="theme-btn" data-theme="onepiece">Grand Line</button>
+      </div>
+      <div class="top-actions">
+        <span class="gem-pill">💎 <b id="hud-gems">0</b></span>
+        <button id="btn-sound" class="icon-btn" title="Toggle Sound">🔊</button>
+        <button id="btn-binder" class="icon-btn">Binder</button>
+        <button id="btn-shop" class="icon-btn">Shop</button>
+      </div>
+    </header>
+
+    <main class="stage-wrap">
+      <canvas id="game-canvas" width="480" height="720"></canvas>
+
+      <!-- Live HUD -->
+      <div id="hud" class="hud hidden">
+        <div class="hud-row">
+          <div class="stat-pill">SCORE <b id="hud-score">0</b></div>
+          <div class="stat-pill">BEST <b id="hud-best">0</b></div>
+          <div class="stat-pill heat">HEAT <b id="hud-heat">1</b></div>
+          <div class="stat-pill combo" id="hud-combo-wrap">x<b id="hud-combo">1</b></div>
+        </div>
+        <div class="meter-wrap">
+          <div class="meter-label">
+            <span id="grail-stage-label">GRAIL METER</span>
+            <span id="hud-seals">SEALS: 0/3</span>
+          </div>
+          <div class="meter-bar">
+            <div id="hud-meter-fill" class="meter-fill"></div>
+          </div>
+        </div>
+        <div class="status-icons" id="hud-buffs"></div>
+      </div>
+
+      <!-- Toast popup -->
+      <div id="toast" class="toast hidden"></div>
+
+      <!-- Start Overlay -->
+      <div id="overlay-start" class="overlay">
+        <div class="panel">
+          <h1 class="title">GRAIL FLAP <span>PRO</span></h1>
+          <p class="subtitle">Dodge bulk boxes. Break 3 Vault Seals. Catch the moving 10/10 Grail.</p>
+
+          <div class="char-grid" id="char-grid"></div>
+
+          <div class="meta-bar">
+            <span>Rank: <b id="meta-rank">Rookie Ripper</b></span>
+            <span>Grails: <b id="meta-grails">0</b></span>
+            <span>Pity: <b id="meta-pity">0/10</b></span>
+          </div>
+
+          <div class="btn-row">
+            <button id="btn-play" class="btn primary">PLAY RUN</button>
+            <button id="btn-open-pack" class="btn accent">RIP PACK (50💎)</button>
+          </div>
+          <p class="hint">Tap, Click, or press <kbd>Space</kbd> / <kbd>↑</kbd> to flap</p>
+        </div>
+      </div>
+
+      <!-- Game Over Overlay -->
+      <div id="overlay-gameover" class="overlay hidden">
+        <div class="panel">
+          <h2 class="title sm">RUN ENDED</h2>
+          <div class="summary-grid">
+            <div class="sum-box"><span>Score</span><b id="go-score">0</b></div>
+            <div class="sum-box"><span>Best</span><b id="go-best">0</b></div>
+            <div class="sum-box"><span>Cards Pulled</span><b id="go-cards">0</b></div>
+            <div class="sum-box"><span>Gems Earned</span><b id="go-gems">+0</b></div>
+          </div>
+          <div class="best-pull" id="go-best-pull"></div>
+          <div class="btn-row">
+            <button id="btn-retry" class="btn primary">RUN IT BACK</button>
+            <button id="btn-menu" class="btn">MENU</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Binder Modal -->
+      <div id="modal-binder" class="modal hidden">
+        <div class="modal-card">
+          <div class="modal-head">
+            <h3>Card Binder (<span id="binder-count">0</span>) • Est. $<span id="binder-value">0</span></h3>
+            <button class="close-btn" data-close="modal-binder">✕</button>
+          </div>
+          <div class="filter-row">
+            <button class="filter-btn active" data-filter="all">All</button>
+            <button class="filter-btn" data-filter="pokemon">Pocket Monsters</button>
+            <button class="filter-btn" data-filter="onepiece">Grand Line</button>
+            <button class="filter-btn" data-filter="Grail">10/10 Grails</button>
+          </div>
+          <div id="binder-grid" class="binder-grid"></div>
+        </div>
+      </div>
+
+      <!-- Shop Modal -->
+      <div id="modal-shop" class="modal hidden">
+        <div class="modal-card">
+          <div class="modal-head">
+            <h3>Upgrades Shop • 💎 <span id="shop-gems">0</span></h3>
+            <button class="close-btn" data-close="modal-shop">✕</button>
+          </div>
+          <div id="shop-list" class="shop-list"></div>
+        </div>
+      </div>
+
+      <!-- Pack Opener Modal -->
+      <div id="modal-pack" class="modal hidden">
+        <div class="modal-card center">
+          <div class="modal-head">
+            <h3>Booster Pack Pull</h3>
+            <button class="close-btn" data-close="modal-pack">✕</button>
+          </div>
+          <div id="pack-results" class="pack-results"></div>
+          <button id="btn-pack-again" class="btn accent">RIP ANOTHER (50💎)</button>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="./data.js"></script>
+  <script src="./game.js"></script>
+</body>
+</html>
