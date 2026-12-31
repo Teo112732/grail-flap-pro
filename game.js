@@ -4,23 +4,9 @@
   const canvas = document.getElementById("game-canvas");
   const ctx = canvas.getContext("2d");
 
-  // --- Audio ---
-  let audioCtx = null;
   let soundOn = true;
-  function beep(freq, dur = 0.08, type = "sine", vol = 0.08) {
-    if (!soundOn) return;
-    try {
-      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-      const o = audioCtx.createOscillator();
-      const g = audioCtx.createGain();
-      o.type = type;
-      o.frequency.setValueAtTime(freq, audioCtx.currentTime);
-      g.gain.setValueAtTime(vol, audioCtx.currentTime);
-      g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
-      o.connect(g); g.connect(audioCtx.destination);
-      o.start(); o.stop(audioCtx.currentTime + dur);
-    } catch {}
-  }
+  let musicOn = true;
+  const sfx = name => { if (window.GrailAudio) GrailAudio.sfx(name); };
 
   // --- Save State ---
   function loadSave() {
@@ -51,8 +37,8 @@
   let heat = 1;
   let combo = 1;
   let comboTimer = 0;
-  let grailMeter = 0; // 0..100
-  let seals = 0;      // 0..3
+  let grailMeter = 0;
+  let seals = 0;
   let shields = 0;
   let runCards = 0;
   let runGems = 0;
@@ -93,6 +79,7 @@
     document.querySelectorAll(".theme-btn").forEach(b => b.classList.toggle("active", b.dataset.theme === themeKey));
     const chars = currentTheme().characters;
     if (!chars.some(c => c.id === save.charId)) save.charId = chars[0].id;
+    if (window.GrailAudio) GrailAudio.setTheme(themeKey);
     renderChars();
     persist();
   }
@@ -104,7 +91,7 @@
       const div = document.createElement("div");
       div.className = "char-card" + (c.id === currentChar().id ? " selected" : "");
       div.innerHTML = `<div class="char-name" style="color:${c.color}">${c.name}</div><div class="char-trait">${c.trait}</div>`;
-      div.onclick = () => { save.charId = c.id; persist(); renderChars(); beep(520, 0.05); };
+      div.onclick = () => { save.charId = c.id; persist(); renderChars(); sfx("score"); };
       grid.appendChild(div);
     });
   }
@@ -164,14 +151,18 @@
     $("overlay-gameover").classList.add("hidden");
     $("hud").classList.remove("hidden");
     updateHUD();
-    beep(440, 0.08, "triangle");
+    if (window.GrailAudio) {
+      GrailAudio.setTheme(save.theme);
+      GrailAudio.startMusic();
+      GrailAudio.sfx("card");
+    }
   }
 
   function flap() {
     if (state !== "playing") return;
     player.vy = currentChar().lift;
     spawnBurst(player.x - 10, player.y + 8, currentChar().color, 6);
-    beep(340, 0.06, "sine", 0.05);
+    sfx("flap");
   }
 
   function spawnBurst(x, y, color, count = 12) {
@@ -220,7 +211,7 @@
       vx: 2.3 + heat * 0.35
     };
     showToast(`10/10 GRAIL INBOUND: ${chosen.name}!`);
-    beep(880, 0.18, "triangle", 0.1);
+    sfx("seal");
   }
 
   function endRun() {
@@ -241,7 +232,10 @@
     $("go-gems").textContent = `+${runGems}`;
     $("go-best-pull").textContent = bestPullThisRun ? `Best Pull: ${bestPullThisRun.name} ($${bestPullThisRun.value})` : "";
     $("overlay-gameover").classList.remove("hidden");
-    beep(150, 0.28, "sawtooth", 0.08);
+    if (window.GrailAudio) {
+      GrailAudio.stopMusic();
+      GrailAudio.sfx("gameover");
+    }
   }
 
   function update() {
@@ -258,13 +252,12 @@
     if (player.y - player.r < 0 || player.y + player.r > H) {
       if (shields > 0) {
         shields--; player.y = Math.max(player.r + 10, Math.min(H - player.r - 10, player.y));
-        player.vy = -6; spawnBurst(player.x, player.y, "#10b981", 16); showToast("SHIELD SAVED!"); beep(600, 0.12);
+        player.vy = -6; spawnBurst(player.x, player.y, "#10b981", 16); showToast("SHIELD SAVED!"); sfx("shield");
       } else {
         endRun(); return;
       }
     }
 
-    // Combo decay
     const comboMax = 210 + save.upgrades.combo * 55;
     if (comboTimer > 0) {
       comboTimer--;
@@ -274,7 +267,6 @@
     const spawnRate = Math.max(78, 122 - heat * 7 - Math.floor(score * 0.4));
     if (frame % spawnRate === 0) spawnPipe();
 
-    // Pipes
     for (let i = pipes.length - 1; i >= 0; i--) {
       const p = pipes[i];
       p.x -= speed;
@@ -286,7 +278,7 @@
         p.passed = true;
         score += 1;
         runGems += 1;
-        beep(520, 0.04, "sine", 0.03);
+        sfx("score");
       }
       const inX = player.x + player.r > p.x && player.x - player.r < p.x + p.w;
       const hitTop = player.y - player.r < p.topH;
@@ -294,7 +286,7 @@
       if (inX && (hitTop || hitBot)) {
         if (shields > 0) {
           shields--; p.passed = true; pipes.splice(i, 1);
-          spawnBurst(player.x, player.y, "#10b981", 18); showToast("TOP-LOADER SHIELD BROKEN!"); beep(280, 0.14);
+          spawnBurst(player.x, player.y, "#10b981", 18); showToast("TOP-LOADER SHIELD BROKEN!"); sfx("shield");
           continue;
         }
         endRun(); return;
@@ -302,7 +294,6 @@
       if (p.x + p.w < -20) pipes.splice(i, 1);
     }
 
-    // Items
     const magnetRange = 28 + save.upgrades.magnet * 26;
     for (let i = items.length - 1; i >= 0; i--) {
       const it = items[i];
@@ -316,10 +307,10 @@
       if (dist < player.r + it.r + 4) {
         if (it.type === "cursed") {
           combo = 1; comboTimer = 0; grailMeter = Math.max(0, grailMeter - 18);
-          spawnBurst(it.x, it.y, "#f43f5e", 14); showToast("CURSED FAKEOUT! -Combo"); beep(160, 0.16, "sawtooth");
+          spawnBurst(it.x, it.y, "#f43f5e", 14); showToast("CURSED FAKEOUT! -Combo"); sfx("cursed");
         } else if (it.type === "seal") {
           seals++; spawnBurst(it.x, it.y, "#22d3ee", 20);
-          showToast(`VAULT SEAL ${seals}/3 BROKEN!`); beep(700 + seals * 90, 0.12, "triangle");
+          showToast(`VAULT SEAL ${seals}/3 BROKEN!`); sfx("seal");
           if (seals >= 3) spawnGrailOrb();
         } else {
           runCards++;
@@ -331,7 +322,7 @@
           addCardToBinder(save.theme, it.card);
           spawnBurst(it.x, it.y, it.card.color, 12);
           showToast(`${it.card.rarity}: ${it.card.name} (+$${it.card.value})`);
-          beep(480 + combo * 45, 0.08, "triangle");
+          sfx("card");
         }
         items.splice(i, 1);
         continue;
@@ -339,7 +330,6 @@
       if (it.x < -30) items.splice(i, 1);
     }
 
-    // Moving Grail Orb
     if (grailOrb) {
       grailOrb.x -= grailOrb.vx;
       grailOrb.phase += 0.09;
@@ -352,7 +342,7 @@
         addCardToBinder(save.theme, grailOrb.card);
         spawnBurst(grailOrb.x, grailOrb.y, "#facc15", 35);
         showToast(`🏆 10/10 GRAIL CAUGHT! +75💎`);
-        beep(988, 0.12, "triangle"); setTimeout(() => beep(1318, 0.25, "triangle"), 110);
+        sfx("grail");
         grailOrb = null; grailMeter = 0; seals = 0; heat++;
         persist();
       } else if (grailOrb.x < -50) {
@@ -378,14 +368,12 @@
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, W, H);
 
-    // Stars
     ctx.fillStyle = "rgba(255,255,255,0.45)";
     stars.forEach(s => {
       if (state === "playing") { s.x -= 0.6; if (s.x < 0) s.x = W; }
       ctx.fillRect(s.x, s.y, s.s, s.s);
     });
 
-    // Pipes
     pipes.forEach(p => {
       ctx.fillStyle = t.pipeBody;
       ctx.strokeStyle = t.pipeEdge;
@@ -400,7 +388,6 @@
       ctx.fillText(t.pipeLabel, p.x + p.w / 2, Math.max(24, p.topH - 12));
     });
 
-    // Items
     items.forEach(it => {
       ctx.save();
       ctx.translate(it.x, it.y);
@@ -423,7 +410,6 @@
       ctx.restore();
     });
 
-    // Grail Orb
     if (grailOrb) {
       ctx.save();
       ctx.translate(grailOrb.x, grailOrb.y);
@@ -437,7 +423,6 @@
       ctx.restore();
     }
 
-    // Player
     const ch = currentChar();
     ctx.save();
     ctx.translate(player.x, player.y);
@@ -455,7 +440,6 @@
     ctx.beginPath(); ctx.arc(7.5, -3, 2, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
 
-    // Particles
     particles.forEach(pt => {
       ctx.fillStyle = pt.color;
       ctx.globalAlpha = Math.max(0, pt.life / 35);
@@ -517,7 +501,7 @@
         if (save.gems < cost || maxed) return;
         save.gems -= cost;
         save.upgrades[u.id] = lv + 1;
-        persist(); refreshMetaUI(); renderShop(); beep(720, 0.1, "triangle");
+        persist(); refreshMetaUI(); renderShop(); sfx("seal");
       };
       row.appendChild(btn);
       list.appendChild(row);
@@ -547,15 +531,30 @@
       res.appendChild(d);
     });
     $("modal-pack").classList.remove("hidden");
-    beep(680, 0.12, "triangle");
+    sfx("pack");
   }
 
   // --- Wire Controls ---
   document.querySelectorAll(".theme-btn").forEach(b => b.onclick = () => applyTheme(b.dataset.theme));
-  $("btn-sound").onclick = () => { soundOn = !soundOn; $("btn-sound").textContent = soundOn ? "🔊" : "🔇"; };
+  $("btn-sound").onclick = () => {
+    soundOn = !soundOn;
+    $("btn-sound").textContent = soundOn ? "🔊" : "🔇";
+    if (window.GrailAudio) GrailAudio.setSfxEnabled(soundOn);
+  };
+  $("btn-music").onclick = () => {
+    musicOn = !musicOn;
+    $("btn-music").textContent = musicOn ? "🎵" : "🚫";
+    if (window.GrailAudio) GrailAudio.setMusicEnabled(musicOn);
+  };
   $("btn-play").onclick = startRun;
   $("btn-retry").onclick = startRun;
-  $("btn-menu").onclick = () => { state = "menu"; $("overlay-gameover").classList.add("hidden"); $("overlay-start").classList.remove("hidden"); refreshMetaUI(); };
+  $("btn-menu").onclick = () => {
+    state = "menu";
+    if (window.GrailAudio) GrailAudio.stopMusic();
+    $("overlay-gameover").classList.add("hidden");
+    $("overlay-start").classList.remove("hidden");
+    refreshMetaUI();
+  };
   $("btn-binder").onclick = () => { renderBinder("all"); $("modal-binder").classList.remove("hidden"); };
   $("btn-shop").onclick = () => { renderShop(); $("modal-shop").classList.remove("hidden"); };
   $("btn-open-pack").onclick = openPack;
@@ -576,7 +575,6 @@
     }
   });
 
-  // Init
   applyTheme(save.theme);
   refreshMetaUI();
   loop();
