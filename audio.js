@@ -7,7 +7,6 @@ window.GrailAudio = (() => {
   let timer = null;
   let step = 0;
 
-  // Note frequencies (Hz)
   const N = {
     _: 0,
     G3: 196.00, A3: 220.00, B3: 246.94,
@@ -82,7 +81,7 @@ window.GrailAudio = (() => {
     if (!musicOn) return;
     ensureCtx();
     const track = TRACKS[currentTheme] || TRACKS.pokemon;
-    const stepMs = (60 / track.bpm) * 500; // eighth-note pulse
+    const stepMs = (60 / track.bpm) * 500;
     timer = setInterval(tickMusic, stepMs);
   }
 
