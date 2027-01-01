@@ -1,8 +1,9 @@
-(() => {
+function initGrailFlap() {
   const SAVE_KEY = "grail_flap_pro_v1";
   const W = 480, H = 720;
   const REQUIRED_SEALS = 5;
   const canvas = document.getElementById("game-canvas");
+  if (!canvas) return;
   const ctx = canvas.getContext("2d");
 
   let soundOn = true;
@@ -11,7 +12,6 @@
     try { if (window.GrailAudio && typeof GrailAudio.sfx === "function") GrailAudio.sfx(name); } catch {}
   };
 
-  // --- Save State ---
   function loadSave() {
     try {
       const s = JSON.parse(localStorage.getItem(SAVE_KEY) || "{}");
@@ -35,10 +35,9 @@
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch {}
   }
 
-  // --- Runtime State ---
   let state = "menu"; // menu | countdown | playing | gameover
   let countdownVal = 3;
-  let countdownTimer = 0; // frames remaining in current second
+  let countdownTimer = 0;
   let goBannerTimer = 0;
   let frame = 0;
   let pipeCount = 0;
@@ -60,7 +59,7 @@
   let grailOrb = null;
   let stars = Array.from({ length: 40 }, () => ({ x: Math.random() * W, y: Math.random() * H, s: Math.random() * 2 + 1 }));
 
-  function currentTheme() { return GAME_DATA.themes[save.theme] || GAME_DATA.themes.pokemon; }
+  function currentTheme() { return (window.GAME_DATA && GAME_DATA.themes && GAME_DATA.themes[save.theme]) || GAME_DATA.themes.pokemon; }
   function currentChar() {
     const t = currentTheme();
     return t.characters.find(c => c.id === save.charId) || t.characters[0];
@@ -71,7 +70,6 @@
     return r;
   }
 
-  // --- UI Helpers ---
   const $ = id => document.getElementById(id);
   const on = (id, fn) => { const el = $(id); if (el) el.onclick = fn; };
   let toastTimer = null;
@@ -158,11 +156,10 @@
     return pool[Math.floor(Math.random() * Math.min(2, pool.length))];
   }
 
-  // --- Gameplay ---
   function startRun() {
     state = "countdown";
     countdownVal = 3;
-    countdownTimer = 50; // ~0.8s per tick at 60fps
+    countdownTimer = 50;
     goBannerTimer = 0;
 
     frame = 0; pipeCount = 0; score = 0; heat = 1; combo = 1; comboTimer = 0;
@@ -225,9 +222,7 @@
         items.push({ x: W + 54, y: centerY + (Math.random() - 0.5) * 36, type: "cursed", r: 13 });
       } else {
         const card = rollCard();
-        if (card) {
-          items.push({ x: W + 54, y: centerY + (Math.random() - 0.5) * 44, type: "card", card, r: 17 });
-        }
+        if (card) items.push({ x: W + 54, y: centerY + (Math.random() - 0.5) * 44, type: "card", card, r: 17 });
       }
     }
   }
@@ -268,7 +263,6 @@
   function update() {
     if (state === "countdown") {
       frame++;
-      // Gentle hover in place during countdown
       player.y = H / 2 + Math.sin(frame * 0.12) * 8;
       player.rot = 0;
       countdownTimer--;
@@ -438,4 +432,249 @@
     const t = currentTheme();
     const grad = ctx.createLinearGradient(0, 0, 0, H);
     grad.addColorStop(0, t.skyTop);
-    grad.addColorStop(1, t.sky
+    grad.addColorStop(1, t.skyBottom);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.fillStyle = "rgba(255,255,255,0.45)";
+    stars.forEach(s => {
+      if (state === "playing") { s.x -= 0.6; if (s.x < 0) s.x = W; }
+      ctx.fillRect(s.x, s.y, s.s, s.s);
+    });
+
+    pipes.forEach(p => {
+      ctx.fillStyle = t.pipeBody;
+      ctx.strokeStyle = t.pipeEdge;
+      ctx.lineWidth = 3;
+      ctx.fillRect(p.x, 0, p.w, p.topH);
+      ctx.strokeRect(p.x, 0, p.w, p.topH);
+      ctx.fillRect(p.x, p.topH + p.gap, p.w, H - (p.topH + p.gap));
+      ctx.strokeRect(p.x, p.topH + p.gap, p.w, H - (p.topH + p.gap));
+      ctx.fillStyle = "rgba(255,255,255,0.22)";
+      ctx.font = "bold 11px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(t.pipeLabel, p.x + p.w / 2, Math.max(24, p.topH - 12));
+    });
+
+    items.forEach(it => {
+      ctx.save();
+      ctx.translate(it.x, it.y);
+      if (it.type === "cursed") {
+        ctx.fillStyle = "#f43f5e";
+        ctx.beginPath(); ctx.arc(0, 0, it.r, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#fff"; ctx.font = "bold 14px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText("✕", 0, 1);
+      } else if (it.type === "seal") {
+        ctx.fillStyle = "#22d3ee";
+        ctx.beginPath();
+        ctx.moveTo(0, -14); ctx.lineTo(12, 0); ctx.lineTo(0, 14); ctx.lineTo(-12, 0); ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = "#fff"; ctx.lineWidth = 2; ctx.stroke();
+      } else if (it.card) {
+        ctx.fillStyle = it.card.color;
+        ctx.fillRect(-11, -15, 22, 30);
+        ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.5; ctx.strokeRect(-11, -15, 22, 30);
+      }
+      ctx.restore();
+    });
+
+    if (grailOrb) {
+      ctx.save();
+      ctx.translate(grailOrb.x, grailOrb.y);
+      ctx.shadowColor = "#facc15"; ctx.shadowBlur = 22;
+      ctx.fillStyle = "#facc15";
+      ctx.fillRect(-18, -24, 36, 48);
+      ctx.fillStyle = "#0f172a";
+      ctx.font = "900 11px sans-serif"; ctx.textAlign = "center";
+      ctx.fillText("10", 0, -2);
+      ctx.fillText("GRAIL", 0, 12);
+      ctx.restore();
+    }
+
+    const ch = currentChar();
+    ctx.save();
+    ctx.translate(player.x, player.y);
+    ctx.rotate(player.rot);
+    if (shields > 0) {
+      ctx.strokeStyle = "#10b981"; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(0, 0, player.r + 10, 0, Math.PI * 2); ctx.stroke();
+    }
+    ctx.fillStyle = ch.color;
+    roundedRectPath(-16, -13, 32, 26, 7);
+    ctx.fill();
+    ctx.strokeStyle = ch.accent; ctx.lineWidth = 2.5; ctx.stroke();
+    ctx.fillStyle = "#fff";
+    ctx.beginPath(); ctx.arc(6, -3, 4.5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#0f172a";
+    ctx.beginPath(); ctx.arc(7.5, -3, 2, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+
+    particles.forEach(pt => {
+      ctx.fillStyle = pt.color;
+      ctx.globalAlpha = Math.max(0, pt.life / 35);
+      ctx.fillRect(pt.x, pt.y, pt.size, pt.size);
+    });
+    ctx.globalAlpha = 1;
+
+    if (state === "countdown" || goBannerTimer > 0) {
+      ctx.save();
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      const label = state === "countdown" ? String(countdownVal) : "GO!";
+      ctx.globalAlpha = state === "countdown" ? 1 : Math.min(1, goBannerTimer / 20);
+      ctx.font = "900 96px system-ui, sans-serif";
+      ctx.lineWidth = 10;
+      ctx.strokeStyle = "#0f172a";
+      ctx.strokeText(label, W / 2, H / 2 - 20);
+      ctx.fillStyle = state === "countdown" ? "#facc15" : "#22c55e";
+      ctx.fillText(label, W / 2, H / 2 - 20);
+      if (state === "countdown") {
+        ctx.font = "700 18px system-ui, sans-serif";
+        ctx.fillStyle = "#e2e8f0";
+        ctx.fillText("Tap anywhere to flap", W / 2, H / 2 + 52);
+      }
+      ctx.restore();
+    }
+  }
+
+  function loop() {
+    try { update(); draw(); } catch (err) { console.error("Loop error:", err); }
+    requestAnimationFrame(loop);
+  }
+
+  function renderBinder(filter = "all") {
+    const grid = $("binder-grid");
+    if (!grid) return;
+    grid.innerHTML = "";
+    const entries = Object.values(save.binder);
+    let totalVal = 0;
+    entries.forEach(e => totalVal += (e.value || 0) * (e.count || 1));
+    if ($("binder-count")) $("binder-count").textContent = entries.length;
+    if ($("binder-value")) $("binder-value").textContent = totalVal.toLocaleString();
+
+    const filtered = entries.filter(e => {
+      if (filter === "all") return true;
+      if (filter === "Grail") return e.rarity === "Grail";
+      return e.theme === filter;
+    });
+    if (!filtered.length) {
+      grid.innerHTML = `<p style="color:#94a3b8;font-size:12px;">No cards pulled here yet. Run a chase or rip a pack!</p>`;
+      return;
+    }
+    filtered.sort((a, b) => (b.value || 0) - (a.value || 0)).forEach(c => {
+      const div = document.createElement("div");
+      div.className = `tcard ${c.rarity}`;
+      div.innerHTML = `<div class="rarity">${c.rarity}</div><div class="cname">${c.name}</div><div class="cmeta"><span>$${c.value}</span><span>x${c.count}</span></div>`;
+      grid.appendChild(div);
+    });
+  }
+
+  function renderShop() {
+    if ($("shop-gems")) $("shop-gems").textContent = save.gems;
+    const list = $("shop-list");
+    if (!list) return;
+    list.innerHTML = "";
+    GAME_DATA.upgrades.forEach(u => {
+      const lv = save.upgrades[u.id] || 0;
+      const cost = u.baseCost * (lv + 1);
+      const maxed = lv >= u.max;
+      const row = document.createElement("div");
+      row.className = "shop-item";
+      row.innerHTML = `<div><h4>${u.name} (Lv.${lv}/${u.max})</h4><p>${u.desc}</p></div>`;
+      const btn = document.createElement("button");
+      btn.className = "btn primary";
+      btn.style.flex = "0 0 auto";
+      btn.textContent = maxed ? "MAX" : `💎 ${cost}`;
+      btn.disabled = maxed || save.gems < cost;
+      btn.onclick = () => {
+        if (save.gems < cost || maxed) return;
+        save.gems -= cost;
+        save.upgrades[u.id] = lv + 1;
+        persist(); refreshMetaUI(); renderShop(); sfx("seal");
+      };
+      row.appendChild(btn);
+      list.appendChild(row);
+    });
+  }
+
+  function openPack() {
+    if (save.gems < 50) { showToast("Need 50 Gems to rip a pack!"); return; }
+    save.gems -= 50;
+    const pityMax = Math.max(5, 10 - (save.upgrades.luck || 0));
+    save.pity++;
+    const pulls = [];
+    for (let i = 0; i < 3; i++) {
+      const guaranteed = i === 2 && save.pity >= pityMax;
+      if (guaranteed) save.pity = 0;
+      const card = rollCard(guaranteed);
+      addCardToBinder(save.theme, card);
+      pulls.push(card);
+    }
+    persist(); refreshMetaUI();
+    const res = $("pack-results");
+    if (res) {
+      res.innerHTML = "";
+      pulls.forEach(c => {
+        const d = document.createElement("div");
+        d.className = `tcard ${c.rarity}`;
+        d.innerHTML = `<div class="rarity">${c.rarity}</div><div class="cname">${c.name}</div><div class="cmeta"><span>$${c.value}</span><span>NEW</span></div>`;
+        res.appendChild(d);
+      });
+    }
+    if ($("modal-pack")) $("modal-pack").classList.remove("hidden");
+    sfx("pack");
+  }
+
+  document.querySelectorAll(".theme-btn").forEach(b => b.onclick = () => applyTheme(b.dataset.theme));
+  on("btn-sound", () => {
+    soundOn = !soundOn;
+    $("btn-sound").textContent = soundOn ? "🔊" : "🔇";
+    try { if (window.GrailAudio) GrailAudio.setSfxEnabled(soundOn); } catch {}
+  });
+  on("btn-music", () => {
+    musicOn = !musicOn;
+    $("btn-music").textContent = musicOn ? "🎵" : "🚫";
+    try { if (window.GrailAudio) GrailAudio.setMusicEnabled(musicOn); } catch {}
+  });
+  on("btn-play", startRun);
+  on("btn-retry", startRun);
+  on("btn-menu", () => {
+    state = "menu";
+    try { if (window.GrailAudio) GrailAudio.stopMusic(); } catch {}
+    if ($("overlay-gameover")) $("overlay-gameover").classList.add("hidden");
+    if ($("overlay-start")) $("overlay-start").classList.remove("hidden");
+    refreshMetaUI();
+  });
+  on("btn-binder", () => { renderBinder("all"); if ($("modal-binder")) $("modal-binder").classList.remove("hidden"); });
+  on("btn-shop", () => { renderShop(); if ($("modal-shop")) $("modal-shop").classList.remove("hidden"); });
+  on("btn-open-pack", openPack);
+  on("btn-pack-again", openPack);
+  document.querySelectorAll(".close-btn").forEach(b => b.onclick = () => {
+    const target = $(b.dataset.close);
+    if (target) target.classList.add("hidden");
+  });
+  document.querySelectorAll(".filter-btn").forEach(b => b.onclick = () => {
+    document.querySelectorAll(".filter-btn").forEach(x => x.classList.remove("active"));
+    b.classList.add("active");
+    renderBinder(b.dataset.filter);
+  });
+
+  canvas.addEventListener("pointerdown", e => { e.preventDefault(); flap(); });
+  window.addEventListener("keydown", e => {
+    if (e.code === "Space" || e.code === "ArrowUp") {
+      e.preventDefault();
+      if (state === "playing") flap();
+      else if (state === "gameover") startRun();
+    }
+  });
+
+  applyTheme(save.theme);
+  refreshMetaUI();
+  loop();
+}
+
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", initGrailFlap);
+} else {
+  initGrailFlap();
+}
