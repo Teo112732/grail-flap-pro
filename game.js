@@ -64,9 +64,11 @@
 
   // --- UI Helpers ---
   const $ = id => document.getElementById(id);
+  const on = (id, fn) => { const el = $(id); if (el) el.onclick = fn; };
   let toastTimer = null;
   function showToast(msg) {
     const el = $("toast");
+    if (!el) return;
     el.textContent = msg;
     el.classList.remove("hidden");
     clearTimeout(toastTimer);
@@ -86,6 +88,7 @@
 
   function renderChars() {
     const grid = $("char-grid");
+    if (!grid) return;
     grid.innerHTML = "";
     currentTheme().characters.forEach(c => {
       const div = document.createElement("div");
@@ -97,29 +100,33 @@
   }
 
   function refreshMetaUI() {
-    $("hud-gems").textContent = save.gems;
-    $("shop-gems").textContent = save.gems;
-    $("meta-rank").textContent = getRank();
-    $("meta-grails").textContent = save.grails;
+    if ($("hud-gems")) $("hud-gems").textContent = save.gems;
+    if ($("shop-gems")) $("shop-gems").textContent = save.gems;
+    if ($("meta-rank")) $("meta-rank").textContent = getRank();
+    if ($("meta-grails")) $("meta-grails").textContent = save.grails;
     const pityMax = Math.max(5, 10 - save.upgrades.luck);
-    $("meta-pity").textContent = `${save.pity}/${pityMax}`;
+    if ($("meta-pity")) $("meta-pity").textContent = `${save.pity}/${pityMax}`;
   }
 
   function updateHUD() {
-    $("hud-score").textContent = score;
-    $("hud-best").textContent = Math.max(save.best, score);
-    $("hud-heat").textContent = heat;
-    $("hud-combo").textContent = combo;
-    $("hud-meter-fill").style.width = `${Math.min(100, grailMeter)}%`;
-    $("hud-seals").textContent = `SEALS: ${seals}/3`;
-    if (grailOrb) $("grail-stage-label").textContent = "CATCH THE 10/10 GRAIL!";
-    else if (grailMeter >= 100) $("grail-stage-label").textContent = "BREAK VAULT SEALS!";
-    else $("grail-stage-label").textContent = "GRAIL METER";
+    if ($("hud-score")) $("hud-score").textContent = score;
+    if ($("hud-best")) $("hud-best").textContent = Math.max(save.best, score);
+    if ($("hud-heat")) $("hud-heat").textContent = heat;
+    if ($("hud-combo")) $("hud-combo").textContent = combo;
+    if ($("hud-meter-fill")) $("hud-meter-fill").style.width = `${Math.min(100, grailMeter)}%`;
+    if ($("hud-seals")) $("hud-seals").textContent = `SEALS: ${seals}/3`;
+    if ($("grail-stage-label")) {
+      if (grailOrb) $("grail-stage-label").textContent = "CATCH THE 10/10 GRAIL!";
+      else if (grailMeter >= 100) $("grail-stage-label").textContent = "BREAK VAULT SEALS!";
+      else $("grail-stage-label").textContent = "GRAIL METER";
+    }
 
     const buffs = $("hud-buffs");
-    buffs.innerHTML = "";
-    if (shields > 0) buffs.innerHTML += `<span class="buff-tag">🛡️ SHIELD x${shields}</span>`;
-    if (save.upgrades.magnet > 0) buffs.innerHTML += `<span class="buff-tag">🧲 LV.${save.upgrades.magnet}</span>`;
+    if (buffs) {
+      buffs.innerHTML = "";
+      if (shields > 0) buffs.innerHTML += `<span class="buff-tag">🛡️ SHIELD x${shields}</span>`;
+      if (save.upgrades.magnet > 0) buffs.innerHTML += `<span class="buff-tag">🧲 LV.${save.upgrades.magnet}</span>`;
+    }
   }
 
   function addCardToBinder(themeKey, card) {
@@ -536,29 +543,29 @@
 
   // --- Wire Controls ---
   document.querySelectorAll(".theme-btn").forEach(b => b.onclick = () => applyTheme(b.dataset.theme));
-  $("btn-sound").onclick = () => {
+  on("btn-sound", () => {
     soundOn = !soundOn;
     $("btn-sound").textContent = soundOn ? "🔊" : "🔇";
     if (window.GrailAudio) GrailAudio.setSfxEnabled(soundOn);
-  };
-  $("btn-music").onclick = () => {
+  });
+  on("btn-music", () => {
     musicOn = !musicOn;
     $("btn-music").textContent = musicOn ? "🎵" : "🚫";
     if (window.GrailAudio) GrailAudio.setMusicEnabled(musicOn);
-  };
-  $("btn-play").onclick = startRun;
-  $("btn-retry").onclick = startRun;
-  $("btn-menu").onclick = () => {
+  });
+  on("btn-play", startRun);
+  on("btn-retry", startRun);
+  on("btn-menu", () => {
     state = "menu";
     if (window.GrailAudio) GrailAudio.stopMusic();
     $("overlay-gameover").classList.add("hidden");
     $("overlay-start").classList.remove("hidden");
     refreshMetaUI();
-  };
-  $("btn-binder").onclick = () => { renderBinder("all"); $("modal-binder").classList.remove("hidden"); };
-  $("btn-shop").onclick = () => { renderShop(); $("modal-shop").classList.remove("hidden"); };
-  $("btn-open-pack").onclick = openPack;
-  $("btn-pack-again").onclick = openPack;
+  });
+  on("btn-binder", () => { renderBinder("all"); $("modal-binder").classList.remove("hidden"); });
+  on("btn-shop", () => { renderShop(); $("modal-shop").classList.remove("hidden"); });
+  on("btn-open-pack", openPack);
+  on("btn-pack-again", openPack);
   document.querySelectorAll(".close-btn").forEach(b => b.onclick = () => $(b.dataset.close).classList.add("hidden"));
   document.querySelectorAll(".filter-btn").forEach(b => b.onclick = () => {
     document.querySelectorAll(".filter-btn").forEach(x => x.classList.remove("active"));
