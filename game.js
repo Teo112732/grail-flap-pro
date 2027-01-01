@@ -270,7 +270,7 @@
 
     const comboMax = 280 + save.upgrades.combo * 65;
     if (comboTimer > 0) {
-      comboTimer--;
+      coboTimer--;
       if (comboTimer === 0) combo = 1;
     }
 
