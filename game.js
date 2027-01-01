@@ -1,6 +1,7 @@
 (() => {
   const SAVE_KEY = "grail_flap_pro_v1";
   const W = 480, H = 720;
+  const REQUIRED_SEALS = 5;
   const canvas = document.getElementById("game-canvas");
   const ctx = canvas.getContext("2d");
 
@@ -33,6 +34,7 @@
   // --- Runtime State ---
   let state = "menu"; // menu | playing | gameover
   let frame = 0;
+  let pipeCount = 0;
   let score = 0;
   let heat = 1;
   let combo = 1;
@@ -44,7 +46,7 @@
   let runGems = 0;
   let bestPullThisRun = null;
 
-  let player = { x: 115, y: H / 2, vy: 0, r: 16, rot: 0 };
+  let player = { x: 115, y: H / 2, vy: 0, r: 12, rot: 0 };
   let pipes = [];
   let items = [];
   let particles = [];
@@ -114,7 +116,7 @@
     if ($("hud-heat")) $("hud-heat").textContent = heat;
     if ($("hud-combo")) $("hud-combo").textContent = combo;
     if ($("hud-meter-fill")) $("hud-meter-fill").style.width = `${Math.min(100, grailMeter)}%`;
-    if ($("hud-seals")) $("hud-seals").textContent = `SEALS: ${seals}/3`;
+    if ($("hud-seals")) $("hud-seals").textContent = `SEALS: ${seals}/${REQUIRED_SEALS}`;
     if ($("grail-stage-label")) {
       if (grailOrb) $("grail-stage-label").textContent = "CATCH THE 10/10 GRAIL!";
       else if (grailMeter >= 100) $("grail-stage-label").textContent = "BREAK VAULT SEALS!";
@@ -149,10 +151,10 @@
   // --- Gameplay ---
   function startRun() {
     state = "playing";
-    frame = 0; score = 0; heat = 1; combo = 1; comboTimer = 0;
+    frame = 0; pipeCount = 0; score = 0; heat = 1; combo = 1; comboTimer = 0;
     grailMeter = 0; seals = 0; runCards = 0; runGems = 0; bestPullThisRun = null;
     shields = save.upgrades.shield;
-    player = { x: 115, y: H / 2, vy: -5, r: 15, rot: 0 };
+    player = { x: 115, y: H / 2, vy: -4.5, r: 12, rot: 0 };
     pipes = []; items = []; particles = []; grailOrb = null;
     $("overlay-start").classList.add("hidden");
     $("overlay-gameover").classList.add("hidden");
@@ -167,7 +169,7 @@
 
   function flap() {
     if (state !== "playing") return;
-    player.vy = currentChar().lift;
+    player.vy = currentChar().lift * 0.94;
     spawnBurst(player.x - 10, player.y + 8, currentChar().color, 6);
     sfx("flap");
   }
@@ -185,27 +187,28 @@
   }
 
   function spawnPipe() {
-    const gap = Math.max(138, 198 - (heat - 1) * 11 - Math.min(28, score * 0.6));
+    pipeCount++;
+    const gap = Math.max(162, 218 - (heat - 1) * 9 - Math.min(22, score * 0.45));
     const minY = 95, maxY = H - 95 - gap;
     const topH = minY + Math.random() * (maxY - minY);
-    const moving = heat >= 2 || score >= 8;
+    const moving = heat >= 2 || score >= 14;
     pipes.push({
       x: W + 20, w: 68, topH, gap, passed: false,
       baseTop: topH, phase: Math.random() * Math.PI * 2,
-      amp: moving ? Math.min(48, 16 + heat * 6) : 0,
-      spd: 0.025 + heat * 0.005
+      amp: moving ? Math.min(34, 12 + heat * 4) : 0,
+      spd: 0.02 + heat * 0.004
     });
 
     const centerY = topH + gap / 2;
-    if (grailMeter >= 100 && !grailOrb && seals < 3) {
-      items.push({ x: W + 54, y: centerY, type: "seal", r: 15 });
-    } else if (Math.random() < 0.78) {
-      const cursed = score >= 5 && Math.random() < Math.min(0.28, 0.1 + heat * 0.03);
+    if (grailMeter >= 100 && !grailOrb && seals < REQUIRED_SEALS && pipeCount % 2 === 0) {
+      items.push({ x: W + 54, y: centerY + (Math.random() - 0.5) * 40, type: "seal", r: 12 });
+    } else if (Math.random() < 0.82) {
+      const cursed = score >= 10 && Math.random() < Math.min(0.16, 0.06 + heat * 0.02);
       if (cursed) {
-        items.push({ x: W + 54, y: centerY + (Math.random() - 0.5) * 40, type: "cursed", r: 14 });
+        items.push({ x: W + 54, y: centerY + (Math.random() - 0.5) * 36, type: "cursed", r: 13 });
       } else {
         const card = rollCard();
-        items.push({ x: W + 54, y: centerY + (Math.random() - 0.5) * 50, type: "card", card, r: 15 });
+        items.push({ x: W + 54, y: centerY + (Math.random() - 0.5) * 44, type: "card", card, r: 17 });
       }
     }
   }
@@ -214,8 +217,8 @@
     const grails = currentTheme().cards.filter(c => c.rarity === "Grail");
     const chosen = grails[Math.floor(Math.random() * grails.length)];
     grailOrb = {
-      x: W + 60, y: H / 2, baseY: H / 2, r: 22, phase: 0, card: chosen,
-      vx: 2.3 + heat * 0.35
+      x: W + 60, y: H / 2, baseY: H / 2, r: 20, phase: 0, card: chosen,
+      vx: 2.55 + heat * 0.35
     };
     showToast(`10/10 GRAIL INBOUND: ${chosen.name}!`);
     sfx("seal");
@@ -250,28 +253,28 @@
     frame++;
 
     const ch = currentChar();
-    const speed = 2.6 + Math.min(2.8, (heat - 1) * 0.45 + score * 0.035);
+    const speed = 2.2 + Math.min(2.2, (heat - 1) * 0.35 + score * 0.025);
 
-    player.vy += ch.gravity;
+    player.vy += ch.gravity * 0.88;
     player.y += player.vy;
-    player.rot = Math.max(-0.5, Math.min(1.0, player.vy * 0.075));
+    player.rot = Math.max(-0.45, Math.min(0.95, player.vy * 0.07));
 
     if (player.y - player.r < 0 || player.y + player.r > H) {
       if (shields > 0) {
         shields--; player.y = Math.max(player.r + 10, Math.min(H - player.r - 10, player.y));
-        player.vy = -6; spawnBurst(player.x, player.y, "#10b981", 16); showToast("SHIELD SAVED!"); sfx("shield");
+        player.vy = -5.5; spawnBurst(player.x, player.y, "#10b981", 16); showToast("SHIELD SAVED!"); sfx("shield");
       } else {
         endRun(); return;
       }
     }
 
-    const comboMax = 210 + save.upgrades.combo * 55;
+    const comboMax = 280 + save.upgrades.combo * 65;
     if (comboTimer > 0) {
       comboTimer--;
       if (comboTimer === 0) combo = 1;
     }
 
-    const spawnRate = Math.max(78, 122 - heat * 7 - Math.floor(score * 0.4));
+    const spawnRate = Math.max(92, 138 - heat * 6 - Math.floor(score * 0.3));
     if (frame % spawnRate === 0) spawnPipe();
 
     for (let i = pipes.length - 1; i >= 0; i--) {
@@ -301,30 +304,31 @@
       if (p.x + p.w < -20) pipes.splice(i, 1);
     }
 
-    const magnetRange = 28 + save.upgrades.magnet * 26;
+    const magnetRange = 42 + save.upgrades.magnet * 28;
     for (let i = items.length - 1; i >= 0; i--) {
       const it = items[i];
       it.x -= speed;
       const dx = player.x - it.x, dy = player.y - it.y;
       const dist = Math.hypot(dx, dy);
-      if (it.type !== "cursed" && dist < magnetRange) {
-        it.x += (dx / dist) * 4.5;
-        it.y += (dy / dist) * 4.5;
+      if (it.type === "card" && dist < magnetRange) {
+        it.x += (dx / dist) * 5;
+        it.y += (dy / dist) * 5;
       }
-      if (dist < player.r + it.r + 4) {
+      const grabPad = it.type === "seal" ? 2 : 6;
+      if (dist < player.r + it.r + grabPad) {
         if (it.type === "cursed") {
-          combo = 1; comboTimer = 0; grailMeter = Math.max(0, grailMeter - 18);
+          combo = 1; comboTimer = 0; grailMeter = Math.max(0, grailMeter - 12);
           spawnBurst(it.x, it.y, "#f43f5e", 14); showToast("CURSED FAKEOUT! -Combo"); sfx("cursed");
         } else if (it.type === "seal") {
           seals++; spawnBurst(it.x, it.y, "#22d3ee", 20);
-          showToast(`VAULT SEAL ${seals}/3 BROKEN!`); sfx("seal");
-          if (seals >= 3) spawnGrailOrb();
+          showToast(`VAULT SEAL ${seals}/${REQUIRED_SEALS} BROKEN!`); sfx("seal");
+          if (seals >= REQUIRED_SEALS) spawnGrailOrb();
         } else {
           runCards++;
           combo = Math.min(8, combo + 1);
           comboTimer = comboMax;
           const mult = currentChar().trait.includes("15%") ? 1.15 : 1;
-          grailMeter = Math.min(100, grailMeter + it.card.charge * mult);
+          grailMeter = Math.min(100, grailMeter + it.card.charge * 0.55 * mult);
           score += Math.round((it.card.pts / 10) * combo);
           addCardToBinder(save.theme, it.card);
           spawnBurst(it.x, it.y, it.card.color, 12);
@@ -339,10 +343,10 @@
 
     if (grailOrb) {
       grailOrb.x -= grailOrb.vx;
-      grailOrb.phase += 0.09;
-      grailOrb.y = Math.max(85, Math.min(H - 85, grailOrb.baseY + Math.sin(grailOrb.phase) * 145));
+      grailOrb.phase += 0.1;
+      grailOrb.y = Math.max(85, Math.min(H - 85, grailOrb.baseY + Math.sin(grailOrb.phase) * 155));
       const d = Math.hypot(player.x - grailOrb.x, player.y - grailOrb.y);
-      if (d < player.r + grailOrb.r + 6) {
+      if (d < player.r + grailOrb.r + 4) {
         save.grails++;
         runGems += 75;
         score += 50 * heat;
@@ -353,8 +357,8 @@
         grailOrb = null; grailMeter = 0; seals = 0; heat++;
         persist();
       } else if (grailOrb.x < -50) {
-        showToast("GRAIL ESCAPED! Recharging...");
-        grailOrb = null; seals = 1; grailMeter = 60;
+        showToast("GRAIL ESCAPED! Seals reset!");
+        grailOrb = null; seals = 0; grailMeter = 40;
       }
     }
 
@@ -406,7 +410,7 @@
       } else if (it.type === "seal") {
         ctx.fillStyle = "#22d3ee";
         ctx.beginPath();
-        ctx.moveTo(0, -16); ctx.lineTo(14, 0); ctx.lineTo(0, 16); ctx.lineTo(-14, 0); ctx.closePath();
+        ctx.moveTo(0, -14); ctx.lineTo(12, 0); ctx.lineTo(0, 14); ctx.lineTo(-12, 0); ctx.closePath();
         ctx.fill();
         ctx.strokeStyle = "#fff"; ctx.lineWidth = 2; ctx.stroke();
       } else {
@@ -436,7 +440,7 @@
     ctx.rotate(player.rot);
     if (shields > 0) {
       ctx.strokeStyle = "#10b981"; ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.arc(0, 0, player.r + 7, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, 0, player.r + 10, 0, Math.PI * 2); ctx.stroke();
     }
     ctx.fillStyle = ch.color;
     ctx.beginPath(); ctx.roundRect(-16, -13, 32, 26, 7); ctx.fill();
