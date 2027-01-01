@@ -1,0 +1,10 @@
+{
+  "appId": "com.teo.grailflap",
+  "appName": "Grail Flap Pro",
+  "webDir": "www",
+  "bundledWebRuntime": false,
+  "android": {
+    "allowMixedContent": true,
+    "backgroundColor": "#0f172a"
+  }
+}
